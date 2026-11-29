@@ -1,4 +1,4 @@
-function AuthChoice({ setPage }) {
+function AuthChoice({ setPage, onGuest }) {
   return (
     <div style={container}>
       {/* Ambient background effects */}
@@ -57,7 +57,7 @@ function AuthChoice({ setPage }) {
           Create Account
         </button>
 
-        <button className="demo-link" onClick={() => setPage("demo")}>Try demo</button>
+        <button className="demo-link" onClick={onGuest}>Continue as guest</button>
       </div>
     </div>
   );

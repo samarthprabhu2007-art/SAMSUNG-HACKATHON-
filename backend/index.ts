@@ -6,7 +6,7 @@ import { telegramAdapter } from "./src/channels/TelegramAdapter.js";
 import { piEngine } from "./src/core/PiEngine.js";
 import { daemon } from "./src/core/Daemon.js";
 import express, { type Request, type Response } from "express";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,11 +36,20 @@ const GROQ_VISION_MODEL =
 const SCREEN_MONITOR_PROVIDER = process.env.SCREEN_MONITOR_PROVIDER || "groq";
 const screenAnalysisCache = new Map<string, { expiresAt: number; analysis: ScreenAnalysis }>();
 
-app.use(express.json({ limit: "30mb" }));
+const sessionKey = process.env.SESSION_SIGNING_SECRET || randomBytes(32);
+function signSession(payload: string) {
+  return createHmac("sha256", sessionKey).update(payload).digest("base64url");
+}
+
+function issueSession(userId: string) {
+  const expires = Date.now() + 24 * 60 * 60 * 1000;
+  const payload = `${expires}.${Buffer.from(userId).toString("base64url")}`;
+  return `${payload}.${signSession(payload)}`;
+}
 
 app.use((req, res, next) => {
   res.header("Access-Control-Allow-Origin", "*");
-  res.header("Access-Control-Allow-Headers", "Content-Type");
+  res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.header("Access-Control-Allow-Methods", "GET,POST,PATCH,OPTIONS");
 
   if (req.method === "OPTIONS") {
@@ -50,6 +59,18 @@ app.use((req, res, next) => {
 
   next();
 });
+
+app.use(["/quiz/generate", "/screen/analyze", "/telegram"], (req, res, next) => {
+  const match = /^Bearer (\d+\.[\w-]+)\.([\w-]{43})$/.exec(req.get("Authorization") || "");
+  if (!match?.[1] || !match[2] || Number(match[1].split(".")[0]) <= Date.now() ||
+      !timingSafeEqual(Buffer.from(signSession(match[1])), Buffer.from(match[2]))) {
+    res.status(401).json({ error: "Please log in to use AI and Telegram features." });
+    return;
+  }
+  next();
+});
+
+app.use(express.json({ limit: "30mb" }));
 
 app.use(
   (
@@ -667,7 +688,7 @@ app.post("/auth/login", async (req: Request, res: Response) => {
     const authMode = mode === "login" ? "login" : "signup";
     const signupSurvey = authMode === "signup" ? normalizeSignupSurvey(survey) : undefined;
     const user = await storeAuthEmail(name, email, authMode, signupSurvey);
-    res.json({ ok: true, user });
+    res.json({ ok: true, user, token: issueSession(user.id) });
   } catch (error) {
     sendError(res, error);
   }

@@ -1,6 +1,5 @@
-import axios from "axios";
+import { sampleNotes } from "../guest";
 import { useEffect, useRef, useState } from "react";
-import { API_BASE } from "../config/api";
 
 const MONITOR_INTERVAL_MS = 30000;
 const DISTRACTION_REDIRECT_LIMIT = 3;
@@ -54,15 +53,7 @@ function getFrameFingerprint(canvas) {
   return buckets.join("");
 }
 
-async function sendTelegramNotification(path, body) {
-  try {
-    await axios.post(`${API_BASE}${path}`, body);
-  } catch (error) {
-    console.error("Telegram error:", error);
-  }
-}
-
-function StartSession({
+function StartSession({ api,
   setPage,
   setQuiz,
   setGradeResult,
@@ -73,7 +64,7 @@ function StartSession({
   onLogout,
 }) {
   const [sessionMode, setSessionMode] = useState("quiz_now");
-  const [studyData, setStudyData] = useState("");
+  const [studyData, setStudyData] = useState(api.guest ? sampleNotes : "");
   const [pdfFile, setPdfFile] = useState(null);
   const [pdfData, setPdfData] = useState("");
   const [error, setError] = useState("");
@@ -85,9 +76,9 @@ function StartSession({
   const [pendingSessions, setPendingSessions] = useState([]);
   const [loadingPending, setLoadingPending] = useState(false);
   const [selectedSessionId, setSelectedSessionId] = useState("");
-  const [monitorEnabled, setMonitorEnabled] = useState(true);
+  const [monitorEnabled, setMonitorEnabled] = useState(!api.guest);
   const [monitorActive, setMonitorActive] = useState(false);
-  const [monitorStatus, setMonitorStatus] = useState("Focus monitor will ask for screen sharing when study starts.");
+  const [monitorStatus, setMonitorStatus] = useState(api.guest ? "Sign in to enable AI screen checks." : "Focus monitor will ask for screen sharing when study starts.");
   const [monitorAlert, setMonitorAlert] = useState("");
   const [, setDistractionCount] = useState(0);
   const [waitingForForcedQuiz, setWaitingForForcedQuiz] = useState(false);
@@ -108,14 +99,14 @@ function StartSession({
 
   const wordCount = studyData.trim().match(/\S+/g)?.length ?? 0;
   const hasPdf = Boolean(pdfData);
-  const canStartStudy = !studyStarted && (wordCount >= 300 || hasPdf);
+  const canStartStudy = !studyStarted && (api.guest || wordCount >= 300 || hasPdf);
 
   const loadPendingSessions = async () => {
     const userId = sessionInfo.userId || localStorage.getItem("userId") || "guest-user";
 
     setLoadingPending(true);
     try {
-      const response = await fetch(`${API_BASE}/sessions/${userId}/pending`);
+      const response = await api.request(`/sessions/${userId}/pending`);
       const data = await response.json();
 
       if (!response.ok) {
@@ -169,7 +160,7 @@ function StartSession({
     setQuizReady(false);
 
     try {
-      const response = await fetch(`${API_BASE}/quiz/generate`, {
+      const response = await api.request(`/quiz/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -207,7 +198,7 @@ function StartSession({
 
   const saveStudySession = async ({ quiz, endedEarly = false, status = "pending_quiz" }) => {
     const userId = sessionInfo.userId || localStorage.getItem("userId") || "guest-user";
-    const response = await fetch(`${API_BASE}/sessions`, {
+    const response = await api.request(`/sessions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -268,7 +259,7 @@ function StartSession({
       await startScreenMonitor();
     }
 
-    await sendTelegramNotification("/telegram/study-start", {
+    await api.notify("/telegram/study-start", {
       studyData: hasPdf ? `PDF: ${pdfFile?.name || "study material"}` : studyData,
       duration: minutes,
     });
@@ -281,7 +272,7 @@ function StartSession({
 
     setStudyComplete(true);
     stopScreenMonitor();
-    await sendTelegramNotification("/telegram/study-end");
+    await api.notify("/telegram/study-end");
 
     if (sessionMode === "quiz_later") {
       if (quizRef.current) {
@@ -434,7 +425,7 @@ function StartSession({
 
       lastScreenFingerprintRef.current = fingerprint;
       const imageData = canvas.toDataURL("image/jpeg", 0.65);
-      const response = await fetch(`${API_BASE}/screen/analyze`, {
+      const response = await api.request(`/screen/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -461,7 +452,7 @@ function StartSession({
         distractionCountRef.current = next;
         setDistractionCount(next);
         showFocusPopup(message);
-        sendTelegramNotification("/telegram/focus-alert", {
+        api.notify("/telegram/focus-alert", {
           count: next,
           limit: DISTRACTION_REDIRECT_LIMIT,
           detectedContent: analysis.detectedContent,
@@ -661,7 +652,7 @@ function StartSession({
             onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,0,110,0.15)"; }}
             onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,0,110,0.08)"; }}
           >
-            Logout
+            {api.guest ? "Exit guest mode" : "Logout"}
           </button>
         </div>
         <div style={brand}>⚡ GrindGuard</div>
@@ -714,8 +705,8 @@ function StartSession({
                   : "Study now. Your quiz prepares in the background."}
               </h1>
               <p style={subtitle}>
-                Choose your study limit, upload a PDF or paste notes, then start studying.
-                Focus Monitor can check your shared screen during the session.
+                {api.guest ? "Try a timed session with sample notes. Sign in to generate quizzes from your own material." :
+                  "Choose your study limit, upload a PDF or paste notes, then start studying. Focus Monitor can check your shared screen during the session."}
               </p>
             </div>
 
@@ -761,7 +752,7 @@ function StartSession({
               <input
                 type="file"
                 accept="application/pdf"
-                disabled={studyStarted}
+                disabled={studyStarted || api.guest}
                 onChange={handlePdfUpload}
                 style={fileInput}
               />
@@ -782,7 +773,7 @@ function StartSession({
               Study material
               <textarea
                 value={studyData}
-                disabled={studyStarted}
+                disabled={studyStarted || api.guest}
                 onChange={(event) => setStudyData(event.target.value)}
                 placeholder="Paste your chapter notes, lecture summary, or extra hints here..."
                 style={textarea}
@@ -792,7 +783,7 @@ function StartSession({
             <label style={monitorToggle}>
               <input
                 type="checkbox"
-                disabled={studyStarted}
+                disabled={studyStarted || api.guest}
                 checked={monitorEnabled}
                 onChange={(event) => setMonitorEnabled(event.target.checked)}
               />
@@ -807,7 +798,7 @@ function StartSession({
 
             <div style={footerRow}>
               <span style={wordCounter}>
-                {hasPdf ? "PDF ready" : `${wordCount} / 300 words`}
+                {api.guest ? "Sample study material" : hasPdf ? "PDF ready" : `${wordCount} / 300 words`}
                 {loadingQuiz ? " | Preparing quiz..." : ""}
                 {quizReady ? " | Quiz ready" : ""}
               </span>

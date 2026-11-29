@@ -1,10 +1,14 @@
 import { useState } from "react";
 
-function Profile({ setPage, onLogout }) {
-  const [name, setName] = useState(localStorage.getItem("userName") || "");
-  const [email, setEmail] = useState(localStorage.getItem("userEmail") || "");
+function Profile({ guest, setPage, onLogout }) {
+  const [name, setName] = useState(guest ? "Guest" : localStorage.getItem("userName") || "");
+  const [email, setEmail] = useState(guest ? "" : localStorage.getItem("userEmail") || "");
 
   const handleSave = () => {
+    if (guest) {
+      onLogout("signup");
+      return;
+    }
     if (name.trim() === "") {
       alert("Name cannot be empty");
       return;
@@ -38,7 +42,7 @@ function Profile({ setPage, onLogout }) {
             onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,0,110,0.15)"; }}
             onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,0,110,0.08)"; }}
           >
-            Logout
+            {guest ? "Exit guest mode" : "Logout"}
           </button>
         </div>
 
@@ -46,13 +50,14 @@ function Profile({ setPage, onLogout }) {
           <div style={avatar}>{(name[0] || "?").toUpperCase()}</div>
         </div>
 
-        <h2 style={title}>Edit Profile</h2>
+        <h2 style={title}>{guest ? "Guest profile" : "Edit Profile"}</h2>
 
         <div style={fieldGroup}>
           <label style={fieldLabel}>Display Name</label>
           <input
             type="text"
             placeholder="Enter name"
+            readOnly={guest}
             value={name}
             onChange={(e) => setName(e.target.value)}
             style={inputStyle}
@@ -66,6 +71,7 @@ function Profile({ setPage, onLogout }) {
           <input
             type="email"
             placeholder="Enter email"
+            readOnly={guest}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             style={inputStyle}
@@ -80,7 +86,7 @@ function Profile({ setPage, onLogout }) {
           onMouseEnter={e => { e.currentTarget.style.boxShadow = "0 0 30px rgba(0,245,255,0.5)"; e.currentTarget.style.transform = "translateY(-2px)"; }}
           onMouseLeave={e => { e.currentTarget.style.boxShadow = "0 0 20px rgba(0,245,255,0.25)"; e.currentTarget.style.transform = "translateY(0)"; }}
         >
-          Save Changes
+          {guest ? "Create an account" : "Save Changes"}
         </button>
 
         <button

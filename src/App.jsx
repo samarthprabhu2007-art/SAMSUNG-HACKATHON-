@@ -2,7 +2,8 @@ import { useState } from "react";
 import "./App.css";
 
 import AuthChoice from "./pages/AuthChoice";
-import GuestDemo from "./pages/GuestDemo";
+import { memberApi } from "./config/api";
+import { createGuestApi, sampleQuiz } from "./guest";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
 import Profile from "./pages/Profile";
@@ -20,18 +21,19 @@ function readStoredStudentProfile() {
 }
 
 function App() {
-  const [page, setPage] = useState("auth");
+  const [session, setSession] = useState({ key: 0, page: "auth" });
+  const exit = (page = "auth") => setSession(current => ({ key: current.key + 1, page }));
+  return <AppSession key={session.key} initialPage={session.page} exit={exit} />;
+}
+
+function AppSession({ initialPage, exit }) {
+  const [api, setApi] = useState(null);
+  const [page, setPage] = useState(initialPage);
   const [quiz, setQuiz] = useState(null);
   const [gradeResult, setGradeResult] = useState(null);
   const [rewardResult, setRewardResult] = useState(null);
   const [compulsoryQuiz, setCompulsoryQuiz] = useState(false);
-  const [currentUser, setCurrentUser] = useState(() => {
-    const id = localStorage.getItem("userId");
-    const name = localStorage.getItem("userName");
-    const email = localStorage.getItem("userEmail");
-
-    return id && email ? { id, name: name || "User", email } : null;
-  });
+  const [currentUser, setCurrentUser] = useState(null);
   const [sessionInfo, setSessionInfo] = useState({
     sessionTimeMinutes: 10,
     streakMultiplier: 1,
@@ -39,7 +41,8 @@ function App() {
     studentProfile: readStoredStudentProfile(),
   });
 
-  const handleSetCurrentUser = (user) => {
+  const handleSetCurrentUser = (user, token) => {
+    setApi(memberApi(token));
     setCurrentUser(user);
     setSessionInfo((current) => ({
       ...current,
@@ -48,35 +51,39 @@ function App() {
     }));
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("userId");
-    localStorage.removeItem("userName");
-    localStorage.removeItem("userEmail");
-    localStorage.removeItem("studentProfile");
-    setCurrentUser(null);
-    setQuiz(null);
-    setGradeResult(null);
-    setRewardResult(null);
-    setCompulsoryQuiz(false);
-    setSessionInfo((current) => ({ ...current, userId: "guest-user", studentProfile: null }));
-    setPage("auth");
+  const enterGuest = () => {
+    setApi(createGuestApi());
+    setCurrentUser({ id: "guest", name: "Guest", email: "" });
+    setSessionInfo({ userId: "guest", sessionTimeMinutes: 10, streakMultiplier: 1 });
+    setQuiz(sampleQuiz);
+    setPage("home");
+  };
+
+  const handleLogout = (nextPage = "auth") => {
+    if (!api?.guest) {
+      localStorage.removeItem("userId");
+      localStorage.removeItem("userName");
+      localStorage.removeItem("userEmail");
+      localStorage.removeItem("studentProfile");
+    }
+    exit(nextPage === "signup" ? "signup" : "auth");
   };
 
   return (
     <>
-      {page === "auth" && <AuthChoice setPage={setPage} />}
-      {page === "demo" && <GuestDemo setPage={setPage} />}
+      {page === "auth" && <AuthChoice setPage={setPage} onGuest={enterGuest} />}
       {page === "login" && (
         <Login setPage={setPage} mode="login" setCurrentUser={handleSetCurrentUser} />
       )}
       {page === "signup" && (
         <Login setPage={setPage} mode="signup" setCurrentUser={handleSetCurrentUser} />
       )}
-      {page === "home" && <Home setPage={setPage} onLogout={handleLogout} />}
-      {page === "profile" && <Profile setPage={setPage} onLogout={handleLogout} />}
+      {page === "home" && <Home guest={api.guest} setPage={setPage} onLogout={handleLogout} />}
+      {page === "profile" && <Profile guest={api.guest} setPage={setPage} onLogout={handleLogout} />}
 
       {page === "start" && (
         <StartSession
+          api={api}
           setPage={setPage}
           setQuiz={setQuiz}
           setGradeResult={setGradeResult}
@@ -89,6 +96,7 @@ function App() {
       )}
       {page === "quiz" && (
         <Quiz
+          api={api}
           setPage={setPage}
           quiz={quiz}
           setQuiz={setQuiz}
@@ -102,6 +110,7 @@ function App() {
       )}
       {page === "rewards" && (
         <Rewards
+          api={api}
           setPage={setPage}
           gradeResult={gradeResult}
           rewardResult={rewardResult}
@@ -110,7 +119,7 @@ function App() {
         />
       )}
       {page === "progress" && (
-        <Progress setPage={setPage} currentUser={currentUser} onLogout={handleLogout} />
+        <Progress api={api} setPage={setPage} currentUser={currentUser} onLogout={handleLogout} />
       )}
     </>
   );
