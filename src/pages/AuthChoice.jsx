@@ -57,7 +57,7 @@ function AuthChoice({ setPage, onGuest }) {
           Create Account
         </button>
 
-        <button className="demo-link" onClick={onGuest}>Continue as guest</button>
+        <button className="guest-button" style={guestButton} onClick={onGuest}>Continue as guest</button>
       </div>
     </div>
   );
@@ -215,6 +215,13 @@ const secondaryButton = {
   marginBottom: 0,
   transition: "all 0.25s ease",
   letterSpacing: "0.5px",
+};
+
+const guestButton = {
+  ...secondaryButton,
+  marginTop: "14px",
+  color: "#b8dae4",
+  borderColor: "rgba(138,180,196,0.4)",
 };
 
 export default AuthChoice;

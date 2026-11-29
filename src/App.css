@@ -1,2 +1,10 @@
 /* App.css - Minimal overrides, all design lives in index.css and page components */
-.demo-link { margin-top: 16px; padding: 8px 16px; background: transparent; border: 0; color: var(--neon-cyan); font: inherit; text-decoration: underline; cursor: pointer; }
+.guest-button:hover {
+  box-shadow: 0 0 18px rgba(138, 180, 196, 0.18);
+  transform: translateY(-2px);
+}
+
+.guest-button:focus-visible {
+  outline: 2px solid #b8dae4;
+  outline-offset: 3px;
+}
