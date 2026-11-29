@@ -2,6 +2,7 @@ import { useState } from "react";
 import "./App.css";
 
 import AuthChoice from "./pages/AuthChoice";
+import GuestDemo from "./pages/GuestDemo";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
 import Profile from "./pages/Profile";
@@ -64,6 +65,7 @@ function App() {
   return (
     <>
       {page === "auth" && <AuthChoice setPage={setPage} />}
+      {page === "demo" && <GuestDemo setPage={setPage} />}
       {page === "login" && (
         <Login setPage={setPage} mode="login" setCurrentUser={handleSetCurrentUser} />
       )}
