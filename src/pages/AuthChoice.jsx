@@ -57,7 +57,7 @@ function AuthChoice({ setPage }) {
           Create Account
         </button>
 
-        <p style={footerNote}>⚡ Study smart. Unlock rewards. Build streaks.</p>
+        <button className="demo-link" onClick={() => setPage("demo")}>Try demo</button>
       </div>
     </div>
   );
@@ -215,13 +215,6 @@ const secondaryButton = {
   marginBottom: 0,
   transition: "all 0.25s ease",
   letterSpacing: "0.5px",
-};
-
-const footerNote = {
-  marginTop: "24px",
-  fontSize: "0.8rem",
-  color: "#4a6070",
-  letterSpacing: "0.3px",
 };
 
 export default AuthChoice;
