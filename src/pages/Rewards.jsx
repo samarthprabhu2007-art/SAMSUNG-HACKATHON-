@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { API_BASE } from "../config/api";
 
 const QUICK_BREAKS = [5, 10, 15, 30];
 
@@ -9,19 +8,7 @@ function formatTimer(totalSeconds) {
   return `${minutes}:${seconds}`;
 }
 
-async function sendTelegramNotification(path, body) {
-  try {
-    await fetch(`${API_BASE}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  } catch (error) {
-    console.error("Telegram error:", error);
-  }
-}
-
-function Rewards({ setPage, gradeResult, rewardResult, sessionInfo, onLogout }) {
+function Rewards({ api, setPage, gradeResult, rewardResult, sessionInfo, onLogout }) {
   const [epBalance, setEpBalance] = useState(rewardResult?.updatedBalance ?? rewardResult?.epEarned ?? 0);
   const [customMinutes, setCustomMinutes] = useState(5);
   const [activity, setActivity] = useState("Instagram");
@@ -44,7 +31,7 @@ function Rewards({ setPage, gradeResult, rewardResult, sessionInfo, onLogout }) 
       return undefined;
     }
 
-    fetch(`${API_BASE}/ep/${userId}`)
+    api.request(`/ep/${userId}`)
       .then(async (response) => {
         const data = await response.json();
 
@@ -57,7 +44,7 @@ function Rewards({ setPage, gradeResult, rewardResult, sessionInfo, onLogout }) 
       .catch((err) => setError(err.message));
 
     return undefined;
-  }, [userId]);
+  }, [api, userId]);
 
   useEffect(() => {
     if (!activeBreak) {
@@ -79,13 +66,13 @@ function Rewards({ setPage, gradeResult, rewardResult, sessionInfo, onLogout }) 
     }
 
     breakEndNotifiedRef.current = true;
-    sendTelegramNotification("/telegram/break-time", {
+    api.notify("/telegram/break-time", {
       status: "ended",
       activity: breakDetails.activity,
       minutes: breakDetails.minutes,
     });
     activeBreakDetailsRef.current = null;
-  }, [breakSecondsLeft]);
+  }, [api, breakSecondsLeft]);
 
   const maxBreakMessage = useMemo(() => {
     if (epBalance <= 0) {
@@ -127,7 +114,7 @@ function Rewards({ setPage, gradeResult, rewardResult, sessionInfo, onLogout }) 
     setSpending(true);
 
     try {
-      const response = await fetch(`${API_BASE}/rewards/spend`, {
+      const response = await api.request(`/rewards/spend`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, minutes }),
@@ -143,7 +130,7 @@ function Rewards({ setPage, gradeResult, rewardResult, sessionInfo, onLogout }) 
       breakEndNotifiedRef.current = false;
       setBreakSecondsLeft(minutes * 60);
       setPendingBreak(null);
-      sendTelegramNotification("/telegram/break-time", {
+      api.notify("/telegram/break-time", {
         status: "started",
         activity: pendingBreak.activity,
         minutes,
@@ -163,7 +150,7 @@ function Rewards({ setPage, gradeResult, rewardResult, sessionInfo, onLogout }) 
             Home
           </button>
           <button onClick={onLogout} style={logoutButton}>
-            Logout
+            {api.guest ? "Exit guest mode" : "Logout"}
           </button>
         </div>
 

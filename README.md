@@ -266,6 +266,14 @@ Make sure `backend/.env` is populated before starting Docker.
 
 All endpoints served at `http://localhost:3000`.
 
+A successful `POST /auth/login` returns a `token` alongside the user. Send it as
+`Authorization: Bearer <token>` for `/quiz/generate`, `/screen/analyze`, and
+`/telegram/*`. Tokens expire after 24 hours. Set `SESSION_SIGNING_SECRET` on
+the backend to preserve sessions across restarts or share them across instances.
+
+**Continue as guest** opens the same dashboard using sample study material.
+Guest quizzes, points, and progress stay in the current page session.
+
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/auth/login` | Register or login — stores user in `users.yaml` |

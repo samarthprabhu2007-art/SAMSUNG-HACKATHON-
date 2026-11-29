@@ -69,7 +69,7 @@ function Login({ setPage, setCurrentUser, mode = "login" }) {
       } else {
         localStorage.removeItem("studentProfile");
       }
-      setCurrentUser(user);
+      setCurrentUser(user, result.token);
       setPage("home");
     } catch {
       alert("Could not reach backend. Start the backend before login/signup.");

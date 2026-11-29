@@ -1,6 +1,6 @@
-function Home({ setPage, onLogout }) {
-  const name = localStorage.getItem("userName") || "User";
-  const email = localStorage.getItem("userEmail") || "";
+function Home({ guest, setPage, onLogout }) {
+  const name = guest ? "Guest" : localStorage.getItem("userName") || "User";
+  const email = guest ? "" : localStorage.getItem("userEmail") || "";
 
   const cards = [
     { id: "home-start-session", icon: "📖", label: "Start Session", sub: "Begin a timed study block", page: "start", accent: "#00f5ff" },
@@ -39,7 +39,7 @@ function Home({ setPage, onLogout }) {
             onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,0,110,0.15)"; }}
             onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,0,110,0.08)"; }}
           >
-            Logout
+            {guest ? "Exit guest mode" : "Logout"}
           </button>
         </div>
       </nav>
@@ -47,7 +47,7 @@ function Home({ setPage, onLogout }) {
       {/* Main content */}
       <main style={main} className="page-enter">
         <div style={heroSection}>
-          <p style={heroEyebrow}>WELCOME BACK</p>
+          <p style={heroEyebrow}>{guest ? "GUEST DASHBOARD" : "WELCOME BACK"}</p>
           <h1 style={heroTitle}>
             Hey, <span style={heroName}>{name}</span> 🚀
           </h1>

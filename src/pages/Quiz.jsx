@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { API_BASE } from "../config/api";
 
 const QUIZ_SECONDS = 10 * 60;
 
@@ -31,8 +30,8 @@ function getStreakMultiplier(history) {
   return 1 + Math.min(streakDays, 10) * 0.1;
 }
 
-async function readProgressHistory(userId) {
-  const response = await fetch(`${API_BASE}/progress/${userId}`);
+async function readProgressHistory(api, userId) {
+  const response = await api.request(`/progress/${userId}`);
   const data = await response.json();
 
   if (!response.ok) {
@@ -42,8 +41,8 @@ async function readProgressHistory(userId) {
   return data.history || [];
 }
 
-async function saveProgressEntry({ quiz, gradeResult, rewardResult, sessionInfo, streakMultiplier }) {
-  const response = await fetch(`${API_BASE}/progress/${sessionInfo.userId}`, {
+async function saveProgressEntry(api, { quiz, gradeResult, rewardResult, sessionInfo, streakMultiplier }) {
+  const response = await api.request(`/progress/${sessionInfo.userId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -65,7 +64,7 @@ async function saveProgressEntry({ quiz, gradeResult, rewardResult, sessionInfo,
   }
 
   if (sessionInfo.activeSessionId) {
-    await fetch(`${API_BASE}/sessions/${sessionInfo.activeSessionId}`, {
+    await api.request(`/sessions/${sessionInfo.activeSessionId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: "completed" }),
@@ -75,19 +74,7 @@ async function saveProgressEntry({ quiz, gradeResult, rewardResult, sessionInfo,
   return data.entry;
 }
 
-async function sendTelegramNotification(path, body) {
-  try {
-    await fetch(`${API_BASE}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  } catch (error) {
-    console.error("Telegram error:", error);
-  }
-}
-
-function Quiz({
+function Quiz({ api,
   setPage,
   quiz,
   setQuiz,
@@ -127,7 +114,7 @@ function Quiz({
     setLoading(true);
 
     try {
-      const gradeResponse = await fetch(`${API_BASE}/quiz/grade`, {
+      const gradeResponse = await api.request(`/quiz/grade`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ quiz, userAnswers: answers }),
@@ -138,13 +125,13 @@ function Quiz({
         throw new Error(gradeData.error || "Could not grade quiz.");
       }
 
-      const progressHistory = await readProgressHistory(sessionInfo.userId);
+      const progressHistory = await readProgressHistory(api, sessionInfo.userId);
       const streakMultiplier = Math.max(
         sessionInfo.streakMultiplier,
         getStreakMultiplier(progressHistory)
       );
 
-      const rewardResponse = await fetch(`${API_BASE}/rewards/calculate`, {
+      const rewardResponse = await api.request(`/rewards/calculate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -161,7 +148,7 @@ function Quiz({
         throw new Error(rewardData.error || "Could not calculate rewards.");
       }
 
-      const savedEntry = await saveProgressEntry({
+      const savedEntry = await saveProgressEntry(api, {
         quiz,
         gradeResult: gradeData.gradeResult,
         rewardResult: rewardData.rewardResult,
@@ -169,7 +156,7 @@ function Quiz({
         streakMultiplier,
       });
 
-      await sendTelegramNotification("/telegram/quiz-end", {
+      await api.notify("/telegram/quiz-end", {
         topic: quiz.topic,
         score: gradeData.gradeResult.totalScore,
         maxScore: gradeData.gradeResult.maxPossibleScore,
@@ -193,6 +180,7 @@ function Quiz({
       setLoading(false);
     }
   }, [
+    api,
     answers,
     quiz,
     sessionInfo,
@@ -209,11 +197,11 @@ function Quiz({
     }
 
     quizStartNotifiedRef.current = true;
-    sendTelegramNotification("/telegram/quiz-start", {
+    api.notify("/telegram/quiz-start", {
       topic: quiz.topic,
       totalQuestions: quiz.questions.length,
     });
-  }, [quiz]);
+  }, [api, quiz]);
 
   useEffect(() => {
     if (!compulsoryQuiz || !quiz || submittedRef.current) {
@@ -255,7 +243,7 @@ function Quiz({
         <div style={emptyActions}>
           <button onClick={() => setPage("home")} style={secondaryButton}>Home</button>
           <button onClick={() => setPage("start")} style={primaryButton}>Start Session</button>
-          <button onClick={onLogout} style={logoutButton}>Logout</button>
+          <button onClick={onLogout} style={logoutButton}>{api.guest ? "Exit guest mode" : "Logout"}</button>
         </div>
       </div>
     );
@@ -282,7 +270,7 @@ function Quiz({
               <button onClick={onLogout} style={logoutButton}
                 onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,0,110,0.15)"; }}
                 onMouseLeave={e => { e.currentTarget.style.background = "rgba(255,0,110,0.08)"; }}
-              >Logout</button>
+              >{api.guest ? "Exit guest mode" : "Logout"}</button>
             </>
           )}
         </div>

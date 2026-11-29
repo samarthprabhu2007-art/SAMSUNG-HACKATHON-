@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { API_BASE } from "../config/api";
 
 function formatDate(value) {
   return new Date(value).toLocaleDateString(undefined, {
@@ -77,7 +76,7 @@ function getTopicPerformance(history) {
   }));
 }
 
-function Progress({ setPage, currentUser, onLogout }) {
+function Progress({ api, setPage, currentUser, onLogout }) {
   const [history, setHistory] = useState([]);
   const [epBalance, setEpBalance] = useState(0);
   const [error, setError] = useState("");
@@ -96,7 +95,7 @@ function Progress({ setPage, currentUser, onLogout }) {
     }
 
     Promise.all([
-      fetch(`${API_BASE}/progress/${userId}`).then(async (response) => {
+      api.request(`/progress/${userId}`).then(async (response) => {
         const data = await response.json();
 
         if (!response.ok) {
@@ -105,7 +104,7 @@ function Progress({ setPage, currentUser, onLogout }) {
 
         return data.history || [];
       }),
-      fetch(`${API_BASE}/ep/${userId}`).then(async (response) => {
+      api.request(`/ep/${userId}`).then(async (response) => {
         const data = await response.json();
 
         if (!response.ok) {
@@ -122,7 +121,7 @@ function Progress({ setPage, currentUser, onLogout }) {
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [currentUser]);
+  }, [api, currentUser]);
 
   const totalTests = history.length;
   const totalEp = epBalance;
@@ -151,7 +150,7 @@ function Progress({ setPage, currentUser, onLogout }) {
             Home
           </button>
           <button onClick={onLogout} style={logoutButton}>
-            Logout
+            {api.guest ? "Exit guest mode" : "Logout"}
           </button>
         </div>
         <div style={brand}>Progress</div>
